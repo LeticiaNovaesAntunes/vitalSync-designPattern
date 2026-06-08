@@ -22,11 +22,26 @@ return(
     options={{headerShown:false}}
     />
 
-    <Stack.Screen 
+    <Stack.Screen
     name="forgot/senha/pass"
     options={{headerShown:false}}
     />
-    
+
+    <Stack.Screen
+    name="charts/page"
+    options={{headerShown:false}}
+    />
+
+    <Stack.Screen
+    name="measure/page"
+    options={{headerShown:false}}
+    />
+
+    <Stack.Screen
+    name="meds/page"
+    options={{headerShown:false}}
+    />
+
   </Stack>
   
   

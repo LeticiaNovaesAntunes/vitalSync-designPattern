@@ -1,55 +1,39 @@
+import { inject, injectable } from 'tsyringe'
 import { AppError } from '../../shared/errors/AppError'
 import { registerUserSchema } from '../dtos/RegisterUserDTO'
-import { supabaseFetch } from '../../infra/database/supabase/client'
-import { signUpWithEmailAndPassword } from '../../infra/database/supabase/auth'
 import { AuthResponseMapper } from '../mappers/AuthResponseMapper'
+import { TOKENS } from '../../infra/config/container'
+import { IUserRepository } from '../../domain/repositories/IUserRepository'
+import { IHashProvider } from '../../domain/providers/IHashProvider'
+import { User } from '../../domain/entities/User'
 
+@injectable()
 export class SignUpUseCase {
+  constructor(
+    @inject(TOKENS.UserRepository) private readonly userRepository: IUserRepository,
+    @inject(TOKENS.HashProvider) private readonly hashProvider: IHashProvider,
+  ) {}
+
   async execute(payload: unknown) {
     const data = registerUserSchema.parse(payload)
 
-    const existingUser = await supabaseFetch<Array<{ id: string }>>(
-      `/users?select=id&email=eq.${encodeURIComponent(data.email)}`,
-    )
-
-    if (existingUser.error) {
-      throw new AppError(existingUser.error.message, 502)
-    }
-
-    if (existingUser.data && existingUser.data.length > 0) {
+    const existing = await this.userRepository.findByEmail(data.email)
+    if (existing) {
       throw new AppError('Este e-mail já está cadastrado.', 409)
     }
 
-    const authResult = await signUpWithEmailAndPassword(data.email, data.password)
-    if (authResult.error) {
-      throw new AppError(authResult.error.message, 400)
-    }
+    const passwordHash = await this.hashProvider.hash(data.password)
 
-    const userId = authResult.user?.id
-    if (!userId) {
-      throw new AppError('Não foi possível criar o usuário.', 500)
-    }
+    const user = await this.userRepository.create(
+      new User({
+        name: data.name,
+        email: data.email,
+        password: passwordHash,
+        phone: data.phone,
+        age: data.age,
+      }),
+    )
 
-    const insertResult = await supabaseFetch('/users?on_conflict=id', {
-      method: 'POST',
-      body: JSON.stringify([
-        {
-          id: userId,
-          name: data.name,
-          email: data.email,
-          phone: data.phone,
-          age: data.age,
-        },
-      ]),
-    })
-
-    if (insertResult.error) {
-      throw new AppError(insertResult.error.message, 500)
-    }
-
-    return AuthResponseMapper.toSignUpResponse({
-      userId,
-      email: data.email,
-    })
+    return AuthResponseMapper.toSignUpResponse({ userId: user.id, email: user.email })
   }
 }

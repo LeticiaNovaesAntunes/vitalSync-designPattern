@@ -13,11 +13,11 @@
     "baseUrl": ".",
     "paths": {
       "@domain/*": ["./domain/*"],
-      "@app/*":    ["./application/*"],
+      "@app/*":    ["./app/*"],
       "@infra/*":  ["./infra/*"],
       "@shared/*": ["./shared/*"]
     }
   },
   "include": ["./**/*.ts"],
-  "exclude": ["node_modules", "dist"]
+  "exclude": ["node_modules", "dist", "vitest.config.ts"]
 }

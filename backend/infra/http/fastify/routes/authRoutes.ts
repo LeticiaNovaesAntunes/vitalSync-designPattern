@@ -1,10 +1,8 @@
-import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { SignUpUseCase } from '../../../../app/use-cases/SignUpUseCase'
-import { SignInUseCase } from '../../../../app/use-cases/SignInUseCase'
+import { FastifyInstance } from 'fastify'
+import { AuthController } from '../../../../app/controllers/AuthController'
 
 export async function authRoutes(app: FastifyInstance) {
-  const signUpUseCase = new SignUpUseCase()
-  const signInUseCase = new SignInUseCase()
+  const controller = new AuthController()
 
   const registerSchema = {
     schema: {
@@ -18,16 +16,6 @@ export async function authRoutes(app: FastifyInstance) {
           password: { type: 'string' },
           phone: { type: 'string' },
           age: { type: 'number' },
-        },
-      },
-      response: {
-        201: {
-          type: 'object',
-          properties: {
-            userId: { type: 'string' },
-            email: { type: 'string' },
-            message: { type: 'string' },
-          },
         },
       },
     },
@@ -44,28 +32,24 @@ export async function authRoutes(app: FastifyInstance) {
           password: { type: 'string' },
         },
       },
-      response: {
-        200: {
-          type: 'object',
-          properties: {
-            accessToken: { type: 'string' },
-            refreshToken: { type: 'string' },
-            expiresIn: { type: 'number' },
-            tokenType: { type: 'string' },
-            user: { type: 'object' },
-          },
+    },
+  }
+
+  const resetSchema = {
+    schema: {
+      tags: ['Auth'],
+      body: {
+        type: 'object',
+        required: ['email', 'newPassword'],
+        properties: {
+          email: { type: 'string' },
+          newPassword: { type: 'string' },
         },
       },
     },
   }
 
-  app.post('/api/auth/register', registerSchema, async (request: FastifyRequest, reply: FastifyReply) => {
-    const result = await signUpUseCase.execute(request.body)
-    return reply.status(201).send(result)
-  })
-
-  app.post('/api/auth/login', loginSchema, async (request: FastifyRequest, reply: FastifyReply) => {
-    const result = await signInUseCase.execute(request.body)
-    return reply.send(result)
-  })
+  app.post('/api/auth/register', registerSchema, controller.register.bind(controller))
+  app.post('/api/auth/login', loginSchema, controller.login.bind(controller))
+  app.post('/api/auth/reset-password', resetSchema, controller.resetPassword.bind(controller))
 }

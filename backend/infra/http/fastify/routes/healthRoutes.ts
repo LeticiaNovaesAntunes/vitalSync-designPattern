@@ -1,53 +1,34 @@
-import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { CreateHealthRecordUseCase } from '../../../../app/use-cases/CreateHealthRecordUseCase'
-import { FindHealthHistoryUseCase } from '../../../../app/use-cases/FindHealthHistoryUseCase'
+import { FastifyInstance } from 'fastify'
+import { HealthRecordController } from '../../../../app/controllers/HealthRecordController'
+import { ensureAuthenticated } from '../middlewares/ensureAuthenticated'
 
 export async function healthRoutes(app: FastifyInstance) {
-  const createHealthRecordUseCase = new CreateHealthRecordUseCase()
-  const findHealthHistoryUseCase = new FindHealthHistoryUseCase()
+  const controller = new HealthRecordController()
 
   const createSchema = {
+    preHandler: ensureAuthenticated,
     schema: {
       tags: ['Health'],
+      security: [{ bearerAuth: [] }],
+
       body: {
         type: 'object',
-        required: ['userId', 'glicemia', 'pressao'],
         properties: {
-          userId: { type: 'string' },
           glicemia: { type: 'string' },
           pressao: { type: 'string' },
-          altura: { type: 'string' },
-          peso: { type: 'string' },
-          imc: { type: 'string' },
         },
-      },
-      response: {
-        201: { type: 'object', properties: { data: { type: 'array' }, message: { type: 'string' } } },
       },
     },
   }
 
-  const getSchema = {
+  const historySchema = {
+    preHandler: ensureAuthenticated,
     schema: {
       tags: ['Health'],
-      querystring: {
-        type: 'object',
-        required: ['userId'],
-        properties: {
-          userId: { type: 'string' },
-        },
-      },
-      response: { 200: { type: 'object', properties: { data: { type: 'array' } } } },
+      security: [{ bearerAuth: [] }],
     },
   }
 
-  app.post('/api/health-records', createSchema, async (request: FastifyRequest, reply: FastifyReply) => {
-    const result = await createHealthRecordUseCase.execute(request.body)
-    return reply.status(201).send(result)
-  })
-
-  app.get('/api/health-records', getSchema, async (request: FastifyRequest, reply: FastifyReply) => {
-    const result = await findHealthHistoryUseCase.execute(request.query)
-    return reply.send(result)
-  })
+  app.post('/api/health-records', createSchema, controller.create.bind(controller))
+  app.get('/api/health-records', historySchema, controller.history.bind(controller))
 }
