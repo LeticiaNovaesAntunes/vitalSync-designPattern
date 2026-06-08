@@ -1,17 +1,18 @@
-import { HealthRecordUseCase } from 'app/use-cases/HealthRecordUseCase'
 import { FastifyReply, FastifyRequest } from 'fastify'
+import { container } from '../../infra/config/container'
+import { CreateHealthRecordUseCase } from '../use-cases/CreateHealthRecordUseCase'
+import { FindHealthHistoryUseCase } from '../use-cases/FindHealthHistoryUseCase'
 
 export class HealthRecordController {
-  private healthRecordUseCase = new HealthRecordUseCase()
-
-  async saveRecord(request: FastifyRequest, reply: FastifyReply) {
-    const result = await this.healthRecordUseCase.save(request.body)
+  async create(request: FastifyRequest, reply: FastifyReply) {
+    const useCase = container.resolve(CreateHealthRecordUseCase)
+    const result = await useCase.execute(request.user.sub, request.body)
     return reply.status(201).send(result)
   }
 
-  async getHistory(request: FastifyRequest, reply: FastifyReply) {
-    const userId = (request.query as { userId?: string }).userId
-    const result = await this.healthRecordUseCase.getHistory({ userId })
+  async history(request: FastifyRequest, reply: FastifyReply) {
+    const useCase = container.resolve(FindHealthHistoryUseCase)
+    const result = await useCase.execute(request.user.sub)
     return reply.send(result)
   }
 }

@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "users" ADD COLUMN     "altura" DOUBLE PRECISION,
+ADD COLUMN     "peso" DOUBLE PRECISION;
+

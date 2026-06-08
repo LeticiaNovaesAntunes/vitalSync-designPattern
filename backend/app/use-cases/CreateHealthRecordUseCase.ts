@@ -1,30 +1,40 @@
-import { AppError } from '../../shared/errors/AppError'
+import { inject, injectable } from 'tsyringe'
 import { saveHealthRecordSchema } from '../dtos/HealthRecordDTO'
-import { supabaseFetch } from '../../infra/database/supabase/client'
 import { HealthRecordResponseMapper } from '../mappers/HealthRecordResponseMapper'
+import { TOKENS } from '../../infra/config/container'
+import { IHealthRecordRepository } from '../../domain/repositories/IHealthRecordRepository'
+import { IUserRepository } from '../../domain/repositories/IUserRepository'
+import { HealthRecord } from '../../domain/entities/HealthRecord'
+import { AppError } from '../../shared/errors/AppError'
 
+@injectable()
 export class CreateHealthRecordUseCase {
-  async execute(payload: unknown) {
+  constructor(
+    @inject(TOKENS.HealthRecordRepository)
+    private readonly healthRecordRepository: IHealthRecordRepository,
+    @inject(TOKENS.UserRepository)
+    private readonly userRepository: IUserRepository,
+  ) {}
+
+  async execute(userId: string, payload: unknown) {
     const data = saveHealthRecordSchema.parse(payload)
 
-    const insertResult = await supabaseFetch('/health_records', {
-      method: 'POST',
-      body: JSON.stringify([
-        {
-          user_id: data.userId,
-          glicemia: data.glicemia,
-          pressao: data.pressao,
-          altura: data.altura,
-          peso: data.peso,
-          imc: data.imc,
-        },
-      ]),
-    })
-
-    if (insertResult.error) {
-      throw new AppError(insertResult.error.message, 500)
+    const user = await this.userRepository.findById(userId)
+    if (!user) {
+      throw new AppError('Usuário não encontrado.', 404)
     }
 
-    return HealthRecordResponseMapper.toCreateHistoryResponse(insertResult.data)
+    const record = await this.healthRecordRepository.create(
+      new HealthRecord({
+        userId,
+        glicemia: data.glicemia ?? '',
+        pressao: data.pressao ?? '',
+        altura: user.altura,
+        peso: user.peso,
+        imc: user.imc,
+      }),
+    )
+
+    return HealthRecordResponseMapper.toCreateHistoryResponse(record)
   }
 }

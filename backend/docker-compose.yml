@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vitalsync-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vitalsync}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vitalsync}
+      POSTGRES_DB: ${POSTGRES_DB:-vitalsync}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - vitalsync_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vitalsync} -d ${POSTGRES_DB:-vitalsync}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vitalsync-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3333
+      # Dentro da rede do compose o host do banco é o nome do serviço "postgres"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vitalsync}:${POSTGRES_PASSWORD:-vitalsync}@postgres:5432/${POSTGRES_DB:-vitalsync}?schema=public
+      JWT_SECRET: ${JWT_SECRET:-troque-este-segredo-em-producao}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+    ports:
+      - "${PORT:-3333}:3333"
+    # Aplica as migrations e sobe a API
+    command: sh -c "npx prisma migrate deploy && node dist/infra/http/fastify/server.js"
+
+volumes:
+  vitalsync_pgdata:
